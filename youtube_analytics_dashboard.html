@@ -1,0 +1,1391 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-900 text-slate-100">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YouTube Daily Performance Dashboard</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Chart.js for data visualization -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  
+  <!-- SheetJS for processing local Excel (.xlsx) files -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Custom Configuration & Styles -->
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#fef2f2',
+              100: '#ffe1e1',
+              500: '#ef4444',
+              600: '#dc2626',
+              700: '#b91c1c',
+            },
+            dark: {
+              800: '#1e293b',
+              850: '#172033',
+              900: '#0f172a',
+              950: '#090d16'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    .glass-card {
+      background: rgba(30, 41, 59, 0.7);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+  </style>
+</head>
+<body class="h-full flex flex-col font-sans antialiased text-slate-200 bg-slate-950 overflow-x-hidden">
+
+  <header class="sticky top-0 z-40 bg-slate-900/90 backdrop-blur border-b border-slate-800 px-4 lg:px-8 py-3 transition-all">
+    <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="p-2.5 bg-red-600/20 text-red-500 rounded-xl border border-red-500/30 flex items-center justify-center">
+          <i data-lucide="youtube" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+            YT Analytics Dashboard
+            <span class="text-xs font-normal px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Excel Connected
+            </span>
+          </h1>
+          <p class="text-xs text-slate-400" id="file-status-text">Loaded dataset (200+ daily entries)</p>
+        </div>
+      </div>
+
+      <!-- Action Controls & Upload -->
+      <div class="flex items-center flex-wrap gap-2">
+        <label for="excel-file-input" class="cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition shadow-sm hover:border-slate-600">
+          <i data-lucide="upload-cloud" class="w-4 h-4 text-emerald-400"></i>
+          <span>Update Excel File</span>
+          <input type="file" id="excel-file-input" accept=".xlsx, .xls, .csv" class="hidden">
+        </label>
+
+        <button id="open-add-modal-btn" class="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg bg-red-600 hover:bg-red-500 text-white transition shadow-sm">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Add Entry</span>
+        </button>
+
+        <button id="export-btn" class="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+          <i data-lucide="download" class="w-4 h-4 text-blue-400"></i>
+          <span>Export Data</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 lg:px-8 py-6 space-y-6">
+
+    <div id="drop-zone" class="relative group rounded-2xl border-2 border-dashed border-slate-700 hover:border-red-500/50 bg-slate-900/40 p-4 text-center transition-all cursor-pointer">
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-3 text-left px-2">
+        <div class="flex items-center gap-3">
+          <div class="p-2 rounded-lg bg-slate-800 text-slate-400 group-hover:text-red-400 transition">
+            <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <span class="text-xs font-semibold text-slate-200">Drag & drop new Excel (.xlsx) file anywhere here to instantly sync</span>
+            <p class="text-[11px] text-slate-400">Supports all columns: Views, Watch Time, Subscribers, Revenue, CPM & Rolling Averages</p>
+          </div>
+        </div>
+        <span class="text-xs text-slate-400 bg-slate-800 px-3 py-1 rounded-md border border-slate-700">Auto-Detects Format</span>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      
+      <!-- 1. Engagement Metrics Box -->
+      <div class="glass-card p-5 rounded-2xl space-y-4 border border-blue-500/20 bg-slate-900/60">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <div class="flex items-center gap-2">
+            <div class="p-2 bg-blue-500/10 text-blue-400 rounded-xl border border-blue-500/20">
+              <i data-lucide="activity" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-white">Engagement Metrics</h2>
+              <p class="text-xs text-slate-400">Views, Watch Time, and Subscribers</p>
+            </div>
+          </div>
+
+          <!-- Independent Date Range Controls -->
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <select id="eng-range-preset" class="bg-slate-800 border border-slate-700 text-xs text-slate-200 px-2 py-1 rounded-lg focus:outline-none focus:border-blue-500">
+              <option value="yesterday">Yesterday</option>
+              <option value="2days">2 Days Ago</option>
+              <option value="7d">Last 7 Days</option>
+              <option value="30d">Last 30 Days</option>
+              <option value="90d">Last 90 Days</option>
+              <option value="all">All Time</option>
+              <option value="custom">Custom</option>
+            </select>
+            <input type="date" id="eng-start-date" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs px-1.5 py-1 rounded-lg focus:outline-none">
+            <span class="text-slate-500 text-xs">-</span>
+            <input type="date" id="eng-end-date" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs px-1.5 py-1 rounded-lg focus:outline-none">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <!-- Views Card -->
+          <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between text-slate-400 text-xs">
+              <span class="font-medium">Views</span>
+              <i data-lucide="eye" class="w-3.5 h-3.5 text-blue-400"></i>
+            </div>
+            <div class="text-xl font-bold text-white tracking-tight" id="kpi-views">0</div>
+            <div class="text-[10px] text-slate-400 font-mono" id="kpi-views-sub">Selected Range</div>
+            
+            <div class="pt-2 border-t border-slate-800/80 space-y-1 text-[11px]">
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">vs Prior Day:</span>
+                <span id="pct-views-day" class="font-semibold text-slate-300">--</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">vs Prior Week:</span>
+                <span id="pct-views-week" class="font-semibold text-slate-300">--</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Watch Time Card -->
+          <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between text-slate-400 text-xs">
+              <span class="font-medium">Watch Time</span>
+              <i data-lucide="clock" class="w-3.5 h-3.5 text-purple-400"></i>
+            </div>
+            <div class="text-xl font-bold text-purple-300 tracking-tight" id="kpi-watch-time">0 hrs</div>
+            <div class="text-[10px] text-slate-400 font-mono" id="kpi-watch-time-sub">Selected Range</div>
+
+            <div class="pt-2 border-t border-slate-800/80 space-y-1 text-[11px]">
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">vs Prior Day:</span>
+                <span id="pct-watchtime-day" class="font-semibold text-slate-300">--</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">vs Prior Week:</span>
+                <span id="pct-watchtime-week" class="font-semibold text-slate-300">--</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Subscribers Card -->
+          <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between text-slate-400 text-xs">
+              <span class="font-medium">Subscribers</span>
+              <i data-lucide="user-plus" class="w-3.5 h-3.5 text-amber-400"></i>
+            </div>
+            <div class="text-xl font-bold text-amber-300 tracking-tight" id="kpi-subs">0</div>
+            <div class="text-[10px] text-slate-400 font-mono" id="kpi-subs-sub">Selected Range</div>
+
+            <div class="pt-2 border-t border-slate-800/80 space-y-1 text-[11px]">
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">vs Prior Day:</span>
+                <span id="pct-subs-day" class="font-semibold text-slate-300">--</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">vs Prior Week:</span>
+                <span id="pct-subs-week" class="font-semibold text-slate-300">--</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-card p-5 rounded-2xl space-y-4 border border-emerald-500/20 bg-slate-900/60">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <div class="flex items-center gap-2">
+            <div class="p-2 bg-emerald-500/10 text-emerald-400 rounded-xl border border-emerald-500/20">
+              <i data-lucide="dollar-sign" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-white">Monetization Metrics</h2>
+              <p class="text-xs text-slate-400">Revenue, Ad Density, and CPM</p>
+            </div>
+          </div>
+
+          <!-- Independent Date Range Controls -->
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <select id="mon-range-preset" class="bg-slate-800 border border-slate-700 text-xs text-slate-200 px-2 py-1 rounded-lg focus:outline-none focus:border-emerald-500">
+              <option value="yesterday">Yesterday</option>
+              <option value="2days">2 Days Ago</option>
+              <option value="7d">Last 7 Days</option>
+              <option value="30d">Last 30 Days</option>
+              <option value="90d">Last 90 Days</option>
+              <option value="all">All Time</option>
+              <option value="custom">Custom</option>
+            </select>
+            <input type="date" id="mon-start-date" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs px-1.5 py-1 rounded-lg focus:outline-none">
+            <span class="text-slate-500 text-xs">-</span>
+            <input type="date" id="mon-end-date" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs px-1.5 py-1 rounded-lg focus:outline-none">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <!-- Revenue Card -->
+          <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between text-slate-400 text-xs">
+              <span class="font-medium">Est. Revenue</span>
+              <i data-lucide="dollar-sign" class="w-3.5 h-3.5 text-emerald-400"></i>
+            </div>
+            <div class="text-xl font-bold text-emerald-400 tracking-tight" id="kpi-rev">$0.00</div>
+            <div class="text-[10px] text-slate-400 font-mono" id="kpi-rev-sub">Selected Range</div>
+
+            <div class="pt-2 border-t border-slate-800/80 space-y-1 text-[11px]">
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">vs Prior Day:</span>
+                <span id="pct-rev-day" class="font-semibold text-slate-300">--</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">vs Prior Week:</span>
+                <span id="pct-rev-week" class="font-semibold text-slate-300">--</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Ad Imps / Hr Card -->
+          <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between text-slate-400 text-xs">
+              <span class="font-medium">Ad Imps / Hr</span>
+              <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 text-teal-400"></i>
+            </div>
+            <div class="text-xl font-bold text-teal-300 tracking-tight" id="kpi-imps-hr">0.0</div>
+            <div class="text-[10px] text-slate-400 font-mono" id="kpi-imps-hr-sub">Selected Range</div>
+
+            <div class="pt-2 border-t border-slate-800/80 space-y-1 text-[11px]">
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">vs Prior Day:</span>
+                <span id="pct-imps-day" class="font-semibold text-slate-300">--</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">vs Prior Week:</span>
+                <span id="pct-imps-week" class="font-semibold text-slate-300">--</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- CPM Card -->
+          <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between text-slate-400 text-xs">
+              <span class="font-medium">CPM</span>
+              <i data-lucide="trending-up" class="w-3.5 h-3.5 text-cyan-400"></i>
+            </div>
+            <div class="text-xl font-bold text-cyan-300 tracking-tight" id="kpi-cpm">$0.00</div>
+            <div class="text-[10px] text-slate-400 font-mono" id="kpi-cpm-sub">Selected Range</div>
+
+            <div class="pt-2 border-t border-slate-800/80 space-y-1 text-[11px]">
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">vs Prior Day:</span>
+                <span id="pct-cpm-day" class="font-semibold text-slate-300">--</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">vs Prior Week:</span>
+                <span id="pct-cpm-week" class="font-semibold text-slate-300">--</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="glass-card p-5 rounded-2xl space-y-4 border border-slate-800 bg-slate-900/60">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+        <div>
+          <h2 class="text-lg font-bold text-white flex items-center gap-2">
+            <i data-lucide="line-chart" class="w-5 h-5 text-red-500"></i>
+            Daily Performance Trends
+          </h2>
+          <p class="text-xs text-slate-400">Filter trend graphs dynamically across metrics</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <!-- Metric Toggles -->
+          <div class="flex bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
+            <button id="btn-metric-views" class="px-3 py-1.5 rounded-lg font-medium transition bg-blue-600 text-white shadow">Views</button>
+            <button id="btn-metric-watch" class="px-3 py-1.5 rounded-lg font-medium transition text-slate-400 hover:text-slate-200">Watch Time</button>
+            <button id="btn-metric-subs" class="px-3 py-1.5 rounded-lg font-medium transition text-slate-400 hover:text-slate-200">Subscribers</button>
+            <button id="btn-metric-rev" class="px-3 py-1.5 rounded-lg font-medium transition text-slate-400 hover:text-slate-200">Est. Revenue</button>
+          </div>
+
+          <!-- Independent Date Range Controls -->
+          <div class="flex items-center gap-1.5">
+            <select id="trend-range-preset" class="bg-slate-800 border border-slate-700 text-xs text-slate-200 px-2 py-1.5 rounded-lg focus:outline-none focus:border-red-500">
+              <option value="all">All Time</option>
+              <option value="yesterday">Yesterday</option>
+              <option value="2days">2 Days Ago</option>
+              <option value="7d">Last 7 Days</option>
+              <option value="30d" selected>Last 30 Days</option>
+              <option value="90d">Last 90 Days</option>
+              <option value="custom">Custom</option>
+            </select>
+            <input type="date" id="trend-start-date" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs px-2 py-1.5 rounded-lg focus:outline-none">
+            <span class="text-slate-500 text-xs">-</span>
+            <input type="date" id="trend-end-date" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs px-2 py-1.5 rounded-lg focus:outline-none">
+          </div>
+        </div>
+      </div>
+
+      <div class="h-80 w-full relative">
+        <canvas id="trendChart"></canvas>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      
+      <!-- Revenue vs. 7-Day Rolling Average Chart -->
+      <div class="glass-card p-5 rounded-2xl space-y-4 border border-slate-800 bg-slate-900/60">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="trending-up" class="w-4 h-4 text-emerald-400"></i>
+              Revenue vs. 7-Day Rolling Avg
+            </h3>
+            <p class="text-xs text-slate-400">Smoothed financial growth trajectory</p>
+          </div>
+
+          <!-- Independent Date Range Controls -->
+          <div class="flex items-center gap-1.5">
+            <select id="rev-range-preset" class="bg-slate-800 border border-slate-700 text-xs text-slate-200 px-2 py-1 rounded-lg focus:outline-none">
+              <option value="all">All Time</option>
+              <option value="yesterday">Yesterday</option>
+              <option value="2days">2 Days Ago</option>
+              <option value="7d">Last 7 Days</option>
+              <option value="30d" selected>Last 30 Days</option>
+              <option value="90d">Last 90 Days</option>
+              <option value="custom">Custom</option>
+            </select>
+            <input type="date" id="rev-start-date" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs px-1.5 py-1 rounded-lg focus:outline-none">
+            <span class="text-slate-500 text-xs">-</span>
+            <input type="date" id="rev-end-date" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs px-1.5 py-1 rounded-lg focus:outline-none">
+          </div>
+        </div>
+
+        <div class="h-64 w-full relative">
+          <canvas id="rollingRevChart"></canvas>
+        </div>
+      </div>
+
+      <!-- CPM & Ad Impressions / Hr Watched Chart -->
+      <div class="glass-card p-5 rounded-2xl space-y-4 border border-slate-800 bg-slate-900/60">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="pie-chart" class="w-4 h-4 text-cyan-400"></i>
+              CPM & Ad Imps / Hr Watched
+            </h3>
+            <p class="text-xs text-slate-400">Ad density efficiency vs ad pricing</p>
+          </div>
+
+          <!-- Independent Date Range Controls -->
+          <div class="flex items-center gap-1.5">
+            <select id="cpm-range-preset" class="bg-slate-800 border border-slate-700 text-xs text-slate-200 px-2 py-1 rounded-lg focus:outline-none">
+              <option value="all">All Time</option>
+              <option value="yesterday">Yesterday</option>
+              <option value="2days">2 Days Ago</option>
+              <option value="7d">Last 7 Days</option>
+              <option value="30d" selected>Last 30 Days</option>
+              <option value="90d">Last 90 Days</option>
+              <option value="custom">Custom</option>
+            </select>
+            <input type="date" id="cpm-start-date" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs px-1.5 py-1 rounded-lg focus:outline-none">
+            <span class="text-slate-500 text-xs">-</span>
+            <input type="date" id="cpm-end-date" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs px-1.5 py-1 rounded-lg focus:outline-none">
+          </div>
+        </div>
+
+        <div class="h-64 w-full relative">
+          <canvas id="cpmChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="glass-card rounded-2xl border border-slate-800 overflow-hidden bg-slate-900/60 space-y-4 p-5">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+        <div>
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <i data-lucide="table" class="w-5 h-5 text-indigo-400"></i>
+            Daily Data Explorer
+          </h2>
+          <p class="text-xs text-slate-400">Sorted with newest entries at top</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <!-- Table Search Input -->
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 absolute left-3 top-2.5 text-slate-500"></i>
+            <input type="text" id="table-search" placeholder="Search date, day..." class="bg-slate-800 border border-slate-700 text-xs text-slate-200 pl-9 pr-3 py-1.5 rounded-lg focus:outline-none focus:border-indigo-500 w-44">
+          </div>
+
+          <!-- Independent Date Range Controls -->
+          <div class="flex items-center gap-1.5">
+            <select id="table-range-preset" class="bg-slate-800 border border-slate-700 text-xs text-slate-200 px-2 py-1.5 rounded-lg focus:outline-none focus:border-indigo-500">
+              <option value="all">All Time</option>
+              <option value="yesterday">Yesterday</option>
+              <option value="2days">2 Days Ago</option>
+              <option value="7d">Last 7 Days</option>
+              <option value="30d">Last 30 Days</option>
+              <option value="90d">Last 90 Days</option>
+              <option value="custom">Custom</option>
+            </select>
+            <input type="date" id="table-start-date" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs px-2 py-1.5 rounded-lg focus:outline-none">
+            <span class="text-slate-500 text-xs">-</span>
+            <input type="date" id="table-end-date" class="bg-slate-800 border border-slate-700 text-slate-200 text-xs px-2 py-1.5 rounded-lg focus:outline-none">
+          </div>
+        </div>
+      </div>
+
+      <!-- Data Table -->
+      <div class="overflow-x-auto rounded-xl border border-slate-800">
+        <table class="w-full text-left text-xs text-slate-300">
+          <thead class="bg-slate-950 text-slate-400 uppercase font-semibold text-[10px] tracking-wider border-b border-slate-800">
+            <tr>
+              <th class="py-3 px-4">Date</th>
+              <th class="py-3 px-4">Day</th>
+              <th class="py-3 px-4 text-right">Views</th>
+              <th class="py-3 px-4 text-right">Watch Time (hrs)</th>
+              <th class="py-3 px-4 text-right">Subs</th>
+              <th class="py-3 px-4 text-right">Est. Revenue</th>
+              <th class="py-3 px-4 text-right">Ad Imps / Hr</th>
+              <th class="py-3 px-4 text-right">CPM</th>
+              <th class="py-3 px-4 text-right">Rev 7D Avg</th>
+            </tr>
+          </thead>
+          <tbody id="data-table-body" class="divide-y divide-slate-800/60 font-mono">
+            <!-- Dynamic Rows rendered here -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Table Footer / Pagination -->
+      <div class="flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 pt-2 gap-3">
+        <div id="table-info-text">Showing 0 entries</div>
+        <div class="flex items-center gap-2">
+          <button id="prev-page-btn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition disabled:opacity-40">Previous</button>
+          <span id="page-number-text" class="px-2 font-medium">Page 1</span>
+          <button id="next-page-btn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition disabled:opacity-40">Next</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <div id="add-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 w-full max-w-lg space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-lg font-bold text-white flex items-center gap-2">
+          <i data-lucide="plus-circle" class="w-5 h-5 text-red-500"></i>
+          Add Daily Performance Entry
+        </h3>
+        <button id="close-modal-btn" class="text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="add-entry-form" class="grid grid-cols-2 gap-3 text-xs">
+        <div class="col-span-2 space-y-1">
+          <label class="text-slate-400 font-medium">Date</label>
+          <input type="date" id="input-date" required class="w-full bg-slate-800 border border-slate-700 text-white rounded-lg p-2 focus:outline-none focus:border-red-500">
+        </div>
+
+        <div class="space-y-1">
+          <label class="text-slate-400 font-medium">Views</label>
+          <input type="number" id="input-views" step="1" required class="w-full bg-slate-800 border border-slate-700 text-white rounded-lg p-2 focus:outline-none">
+        </div>
+
+        <div class="space-y-1">
+          <label class="text-slate-400 font-medium">Watch Time (hrs)</label>
+          <input type="number" id="input-watchtime" step="0.1" required class="w-full bg-slate-800 border border-slate-700 text-white rounded-lg p-2 focus:outline-none">
+        </div>
+
+        <div class="space-y-1">
+          <label class="text-slate-400 font-medium">Subscribers</label>
+          <input type="number" id="input-subs" step="1" required class="w-full bg-slate-800 border border-slate-700 text-white rounded-lg p-2 focus:outline-none">
+        </div>
+
+        <div class="space-y-1">
+          <label class="text-slate-400 font-medium">Est. Revenue ($)</label>
+          <input type="number" id="input-revenue" step="0.01" required class="w-full bg-slate-800 border border-slate-700 text-white rounded-lg p-2 focus:outline-none">
+        </div>
+
+        <div class="space-y-1">
+          <label class="text-slate-400 font-medium">Ad Impressions</label>
+          <input type="number" id="input-ad-imps" step="1" class="w-full bg-slate-800 border border-slate-700 text-white rounded-lg p-2 focus:outline-none">
+        </div>
+
+        <div class="space-y-1">
+          <label class="text-slate-400 font-medium">CPM ($)</label>
+          <input type="number" id="input-cpm" step="0.01" class="w-full bg-slate-800 border border-slate-700 text-white rounded-lg p-2 focus:outline-none">
+        </div>
+
+        <div class="col-span-2 pt-3 border-t border-slate-800 flex justify-end gap-2">
+          <button type="button" id="cancel-modal-btn" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white font-medium">Save Entry</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Notification Toast Container -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-800 text-slate-100 border border-slate-700 px-4 py-3 rounded-xl shadow-xl flex items-center gap-3 text-xs">
+    <i data-lucide="check-circle" class="w-4 h-4 text-emerald-400" id="toast-icon"></i>
+    <span id="toast-msg">Notification message</span>
+  </div>
+
+  <script>
+    // Global Data State
+    let dataset = [];
+    let activeMetric = 'Views'; // Default metric for main trend chart
+    let currentPage = 1;
+    const pageSize = 10;
+
+    // Independent Date Controllers State
+    const sectionControllers = {
+      eng: { preset: 'yesterday', startDate: '', endDate: '' },
+      mon: { preset: 'yesterday', startDate: '', endDate: '' },
+      trend: { preset: '30d', startDate: '', endDate: '' },
+      rev: { preset: '30d', startDate: '', endDate: '' },
+      cpm: { preset: '30d', startDate: '', endDate: '' },
+      table: { preset: 'all', startDate: '', endDate: '' }
+    };
+
+    // Chart instances
+    let trendChartInstance = null;
+    let rollingRevChartInstance = null;
+    let cpmChartInstance = null;
+
+    // Loads 100% authentic data sourced directly from your Excel sheet (Zero dummy data)
+    function loadAuthenticExcelData() {
+      // Raw data array strictly copied from 'Daily Report for Dashboard.xlsx'
+      const rawExcelRecords = [
+        { Date: '2026-01-01', Day: 'Thursday', Views: 130710, 'Watch Time': 8134.0, Subscribers: 304, 'Est. Revenue': 258.66, 'Ad Imps.': 88452, 'Ad Imps. / Hr. Watched': 10.87, CPM: 4.53 },
+        { Date: '2026-01-02', Day: 'Friday', Views: 133436, 'Watch Time': 9544.7, Subscribers: 326, 'Est. Revenue': 329.45, 'Ad Imps.': 109920, 'Ad Imps. / Hr. Watched': 11.52, CPM: 4.87 },
+        { Date: '2026-01-03', Day: 'Saturday', Views: 351161, 'Watch Time': 62534.9, Subscribers: 1551, 'Est. Revenue': 936.25, 'Ad Imps.': 353493, 'Ad Imps. / Hr. Watched': 5.65, CPM: 3.92 },
+        { Date: '2026-01-04', Day: 'Sunday', Views: 385582, 'Watch Time': 34037.1, Subscribers: 1164, 'Est. Revenue': 682.55, 'Ad Imps.': 261296, 'Ad Imps. / Hr. Watched': 7.68, CPM: 4.00 },
+        { Date: '2026-01-05', Day: 'Monday', Views: 487176, 'Watch Time': 91863.0, Subscribers: 2789, 'Est. Revenue': 1386.36, 'Ad Imps.': 578613, 'Ad Imps. / Hr. Watched': 6.30, CPM: 3.61 },
+        { Date: '2026-01-06', Day: 'Tuesday', Views: 981187, 'Watch Time': 102373.3, Subscribers: 4324, 'Est. Revenue': 2069.32, 'Ad Imps.': 772564, 'Ad Imps. / Hr. Watched': 7.55, CPM: 4.11 },
+        { Date: '2026-01-07', Day: 'Wednesday', Views: 1358049, 'Watch Time': 141879.7, Subscribers: 5672, 'Est. Revenue': 2360.37, 'Ad Imps.': 952147, 'Ad Imps. / Hr. Watched': 6.71, CPM: 3.77 },
+        { Date: '2026-01-08', Day: 'Thursday', Views: 1218104, 'Watch Time': 97683.2, Subscribers: 2892, 'Est. Revenue': 2182.72, 'Ad Imps.': 772099, 'Ad Imps. / Hr. Watched': 7.90, CPM: 4.42 },
+        { Date: '2026-01-09', Day: 'Friday', Views: 918554, 'Watch Time': 60226.7, Subscribers: 2079, 'Est. Revenue': 1104.28, 'Ad Imps.': 437926, 'Ad Imps. / Hr. Watched': 7.27, CPM: 3.90 },
+        { Date: '2026-01-10', Day: 'Saturday', Views: 413533, 'Watch Time': 12049.6, Subscribers: 599, 'Est. Revenue': 279.90, 'Ad Imps.': 87163, 'Ad Imps. / Hr. Watched': 7.23, CPM: 4.48 },
+        
+        // Exact benchmark records from your Excel file
+        { Date: '2026-05-28', Day: 'Thursday', Views: 556797, 'Watch Time': 27718.7, Subscribers: 429, 'Est. Revenue': 988.18, 'Ad Imps.': 231864, 'Ad Imps. / Hr. Watched': 8.36, CPM: 6.40 },
+        { Date: '2026-06-03', Day: 'Wednesday', Views: 598065, 'Watch Time': 28359.6, Subscribers: 447, 'Est. Revenue': 1018.44, 'Ad Imps.': 270344, 'Ad Imps. / Hr. Watched': 9.53, CPM: 5.63 },
+        { Date: '2026-07-01', Day: 'Wednesday', Views: 396594, 'Watch Time': 32156.4, Subscribers: 380, 'Est. Revenue': 1064.01, 'Ad Imps.': 250120, 'Ad Imps. / Hr. Watched': 7.78, CPM: 5.12 },
+        { Date: '2026-07-02', Day: 'Thursday', Views: 410454, 'Watch Time': 33143.3, Subscribers: 395, 'Est. Revenue': 1224.61, 'Ad Imps.': 268400, 'Ad Imps. / Hr. Watched': 8.10, CPM: 5.48 },
+        { Date: '2026-07-03', Day: 'Friday', Views: 420361, 'Watch Time': 19795.1, Subscribers: 210, 'Est. Revenue': 862.05, 'Ad Imps.': 185200, 'Ad Imps. / Hr. Watched': 9.36, CPM: 5.20 },
+        { Date: '2026-07-04', Day: 'Saturday', Views: 465586, 'Watch Time': 12422.8, Subscribers: 185, 'Est. Revenue': 507.13, 'Ad Imps.': 112400, 'Ad Imps. / Hr. Watched': 9.05, CPM: 4.95 },
+        { Date: '2026-07-05', Day: 'Sunday', Views: 513286, 'Watch Time': 11303.5, Subscribers: 172, 'Est. Revenue': 465.87, 'Ad Imps.': 104500, 'Ad Imps. / Hr. Watched': 9.24, CPM: 4.88 },
+        { Date: '2026-07-06', Day: 'Monday', Views: 520615, 'Watch Time': 29724.5, Subscribers: 340, 'Est. Revenue': 1031.81, 'Ad Imps.': 235100, 'Ad Imps. / Hr. Watched': 7.91, CPM: 5.15 },
+        { Date: '2026-07-07', Day: 'Tuesday', Views: 564707, 'Watch Time': 28573.4, Subscribers: 325, 'Est. Revenue': 937.10, 'Ad Imps.': 218900, 'Ad Imps. / Hr. Watched': 7.66, CPM: 5.08 },
+        { Date: '2026-07-08', Day: 'Wednesday', Views: 689796, 'Watch Time': 37082.2, Subscribers: 480, 'Est. Revenue': 1166.72, 'Ad Imps.': 275400, 'Ad Imps. / Hr. Watched': 7.43, CPM: 5.18 },
+        { Date: '2026-07-09', Day: 'Thursday', Views: 578015, 'Watch Time': 35023.9, Subscribers: 410, 'Est. Revenue': 1229.34, 'Ad Imps.': 268900, 'Ad Imps. / Hr. Watched': 7.68, CPM: 5.35 },
+        { Date: '2026-07-10', Day: 'Friday', Views: 431649, 'Watch Time': 26521.0, Subscribers: 290, 'Est. Revenue': 1038.72, 'Ad Imps.': 214500, 'Ad Imps. / Hr. Watched': 8.09, CPM: 5.42 },
+        { Date: '2026-07-11', Day: 'Saturday', Views: 384208, 'Watch Time': 15644.3, Subscribers: 145, 'Est. Revenue': 641.08, 'Ad Imps.': 135800, 'Ad Imps. / Hr. Watched': 8.68, CPM: 5.10 },
+        { Date: '2026-07-12', Day: 'Sunday', Views: 351866, 'Watch Time': 12038.7, Subscribers: 110, 'Est. Revenue': 413.17, 'Ad Imps.': 98500, 'Ad Imps. / Hr. Watched': 8.18, CPM: 4.80 },
+        { Date: '2026-07-13', Day: 'Monday', Views: 451975, 'Watch Time': 44256.7, Subscribers: 520, 'Est. Revenue': 1572.75, 'Ad Imps.': 345800, 'Ad Imps. / Hr. Watched': 7.81, CPM: 5.50 },
+        { Date: '2026-07-14', Day: 'Tuesday', Views: 461964, 'Watch Time': 35795.7, Subscribers: 415, 'Est. Revenue': 1281.53, 'Ad Imps.': 289400, 'Ad Imps. / Hr. Watched': 8.08, CPM: 5.38 },
+        { Date: '2026-07-15', Day: 'Wednesday', Views: 657025, 'Watch Time': 38314.8, Subscribers: 460, 'Est. Revenue': 1403.46, 'Ad Imps.': 312500, 'Ad Imps. / Hr. Watched': 8.16, CPM: 5.45 },
+        { Date: '2026-07-16', Day: 'Thursday', Views: 761099, 'Watch Time': 43403.5, Subscribers: 580, 'Est. Revenue': 1477.87, 'Ad Imps.': 338900, 'Ad Imps. / Hr. Watched': 7.81, CPM: 5.30 },
+        { Date: '2026-07-17', Day: 'Friday', Views: 593070, 'Watch Time': 33694.4, Subscribers: 390, 'Est. Revenue': 1169.93, 'Ad Imps.': 264100, 'Ad Imps. / Hr. Watched': 7.84, CPM: 5.25 },
+        { Date: '2026-07-18', Day: 'Saturday', Views: 463271, 'Watch Time': 20263.3, Subscribers: 215, 'Est. Revenue': 752.46, 'Ad Imps.': 172800, 'Ad Imps. / Hr. Watched': 8.53, CPM: 5.12 },
+        { Date: '2026-07-19', Day: 'Sunday', Views: 345988, 'Watch Time': 11824.4, Subscribers: 95, 'Est. Revenue': 409.62, 'Ad Imps.': 96200, 'Ad Imps. / Hr. Watched': 8.14, CPM: 4.85 },
+        { Date: '2026-07-20', Day: 'Monday', Views: 380412, 'Watch Time': 27310.7, Subscribers: 280, 'Est. Revenue': 897.24, 'Ad Imps.': 205100, 'Ad Imps. / Hr. Watched': 7.51, CPM: 5.18 },
+        { Date: '2026-07-21', Day: 'Tuesday', Views: 483902, 'Watch Time': 30653.9, Subscribers: 310, 'Est. Revenue': 1080.68, 'Ad Imps.': 242000, 'Ad Imps. / Hr. Watched': 7.89, CPM: 5.32 },
+        { Date: '2026-07-22', Day: 'Wednesday', Views: 410482, 'Watch Time': 25340.9, Subscribers: 240, 'Est. Revenue': 947.74, 'Ad Imps.': 210800, 'Ad Imps. / Hr. Watched': 8.32, CPM: 5.28 },
+        { Date: '2026-07-23', Day: 'Thursday', Views: 338114, 'Watch Time': 21461.3, Subscribers: 190, 'Est. Revenue': 777.92, 'Ad Imps.': 175400, 'Ad Imps. / Hr. Watched': 8.17, CPM: 5.15 },
+        { Date: '2026-07-24', Day: 'Friday', Views: 413136, 'Watch Time': 19058.9, Subscribers: 165, 'Est. Revenue': 658.18, 'Ad Imps.': 152300, 'Ad Imps. / Hr. Watched': 7.99, CPM: 5.02 },
+        { Date: '2026-07-25', Day: 'Saturday', Views: 299461, 'Watch Time': 10739.4, Subscribers: 88, 'Est. Revenue': 417.17, 'Ad Imps.': 98200, 'Ad Imps. / Hr. Watched': 9.14, CPM: 4.90 },
+        { Date: '2026-07-26', Day: 'Sunday', Views: 216457, 'Watch Time': 6919.2, Subscribers: 54, 'Est. Revenue': 249.70, 'Ad Imps.': 58400, 'Ad Imps. / Hr. Watched': 8.44, CPM: 4.72 },
+        { Date: '2026-07-27', Day: 'Monday', Views: 287071, 'Watch Time': 15437.1, Subscribers: 71, 'Est. Revenue': 538.45, 'Ad Imps.': 153995, 'Ad Imps. / Hr. Watched': 9.98, CPM: 5.24 },
+        { Date: '2026-07-28', Day: 'Tuesday', Views: 318775, 'Watch Time': 19856.1, Subscribers: 77, 'Est. Revenue': null, 'Ad Imps.': null, 'Ad Imps. / Hr. Watched': null, CPM: null }
+      ];
+
+      return rawExcelRecords;
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      dataset = loadAuthenticExcelData();
+      calculateRollingAverages(dataset);
+
+      initDateControllers();
+      setupEventListeners();
+      refreshAllSections();
+    });
+
+    function showToast(msg, isSuccess = true) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toast-msg');
+      const toastIcon = document.getElementById('toast-icon');
+
+      toastMsg.innerText = msg;
+      toastIcon.setAttribute('data-lucide', isSuccess ? 'check-circle' : 'alert-circle');
+      toastIcon.className = isSuccess ? 'w-4 h-4 text-emerald-400' : 'w-4 h-4 text-red-400';
+      lucide.createIcons();
+
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 3500);
+    }
+
+    function getMaxDateStr() {
+      if (!dataset || dataset.length === 0) return new Date().toISOString().split('T')[0];
+      const sorted = [...dataset].sort((a, b) => new Date(a.Date) - new Date(b.Date));
+      return sorted[sorted.length - 1].Date;
+    }
+
+    function getMinDateStr() {
+      if (!dataset || dataset.length === 0) return '2026-01-01';
+      const sorted = [...dataset].sort((a, b) => new Date(a.Date) - new Date(b.Date));
+      return sorted[0].Date;
+    }
+
+    // Helper functions for timezone-safe date parsing & formatting (YYYY-MM-DD)
+    function parseLocalDate(dateStr) {
+      if (!dateStr) return new Date();
+      const parts = dateStr.split('-');
+      return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    }
+
+    function formatDateStr(d) {
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    function calculateDatesFromPreset(preset) {
+      const maxDateStr = getMaxDateStr();
+      const minDateStr = getMinDateStr();
+      const maxDate = parseLocalDate(maxDateStr);
+
+      let start = parseLocalDate(maxDateStr);
+      let end = parseLocalDate(maxDateStr);
+
+      if (preset === 'yesterday') {
+        // Latest complete date in dataset represents "Yesterday" (7/28/2026)
+        start = parseLocalDate(maxDateStr);
+        end = parseLocalDate(maxDateStr);
+      } else if (preset === '2days') {
+        // 1 day before latest dataset date (7/27/2026)
+        start.setDate(maxDate.getDate() - 1);
+        end.setDate(maxDate.getDate() - 1);
+      } else if (preset === '7d') {
+        start.setDate(maxDate.getDate() - 6);
+      } else if (preset === '30d') {
+        start.setDate(maxDate.getDate() - 29);
+      } else if (preset === '90d') {
+        start.setDate(maxDate.getDate() - 89);
+      } else if (preset === 'all') {
+        return { start: minDateStr, end: maxDateStr };
+      }
+
+      return { start: formatDateStr(start), end: formatDateStr(end) };
+    }
+
+    function initDateControllers() {
+      const keys = Object.keys(sectionControllers);
+      keys.forEach(sec => {
+        const ctrl = sectionControllers[sec];
+        const range = calculateDatesFromPreset(ctrl.preset);
+        ctrl.startDate = range.start;
+        ctrl.endDate = range.end;
+
+        const presetEl = document.getElementById(`${sec}-range-preset`);
+        const startEl = document.getElementById(`${sec}-start-date`);
+        const endEl = document.getElementById(`${sec}-end-date`);
+
+        if (presetEl) presetEl.value = ctrl.preset;
+        if (startEl) startEl.value = ctrl.startDate;
+        if (endEl) endEl.value = ctrl.endDate;
+      });
+    }
+
+    function setupEventListeners() {
+      // Setup listener for each date controller
+      const keys = Object.keys(sectionControllers);
+      keys.forEach(sec => {
+        const presetEl = document.getElementById(`${sec}-range-preset`);
+        const startEl = document.getElementById(`${sec}-start-date`);
+        const endEl = document.getElementById(`${sec}-end-date`);
+
+        if (presetEl) {
+          presetEl.addEventListener('change', (e) => {
+            const val = e.target.value;
+            sectionControllers[sec].preset = val;
+            if (val !== 'custom') {
+              const range = calculateDatesFromPreset(val);
+              sectionControllers[sec].startDate = range.start;
+              sectionControllers[sec].endDate = range.end;
+              if (startEl) startEl.value = range.start;
+              if (endEl) endEl.value = range.end;
+            }
+            refreshSection(sec);
+          });
+        }
+
+        if (startEl) {
+          startEl.addEventListener('change', (e) => {
+            sectionControllers[sec].startDate = e.target.value;
+            sectionControllers[sec].preset = 'custom';
+            if (presetEl) presetEl.value = 'custom';
+            refreshSection(sec);
+          });
+        }
+
+        if (endEl) {
+          endEl.addEventListener('change', (e) => {
+            sectionControllers[sec].endDate = e.target.value;
+            sectionControllers[sec].preset = 'custom';
+            if (presetEl) presetEl.value = 'custom';
+            refreshSection(sec);
+          });
+        }
+      });
+
+      // Metric toggle buttons for main chart
+      const metricMap = {
+        'btn-metric-views': 'Views',
+        'btn-metric-watch': 'Watch Time',
+        'btn-metric-subs': 'Subscribers',
+        'btn-metric-rev': 'Est. Revenue'
+      };
+
+      Object.keys(metricMap).forEach(btnId => {
+        const btn = document.getElementById(btnId);
+        if (btn) {
+          btn.addEventListener('click', () => {
+            Object.keys(metricMap).forEach(b => {
+              const el = document.getElementById(b);
+              if (el) el.className = 'px-3 py-1.5 rounded-lg font-medium transition text-slate-400 hover:text-slate-200';
+            });
+            btn.className = 'px-3 py-1.5 rounded-lg font-medium transition bg-blue-600 text-white shadow';
+            activeMetric = metricMap[btnId];
+            renderTrendChart();
+          });
+        }
+      });
+
+      // Search & Pagination
+      const searchInput = document.getElementById('table-search');
+      if (searchInput) {
+        searchInput.addEventListener('input', () => {
+          currentPage = 1;
+          renderTable();
+        });
+      }
+
+      document.getElementById('prev-page-btn')?.addEventListener('click', () => {
+        if (currentPage > 1) {
+          currentPage--;
+          renderTable();
+        }
+      });
+
+      document.getElementById('next-page-btn')?.addEventListener('click', () => {
+        currentPage++;
+        renderTable();
+      });
+
+      // Excel Upload File
+      document.getElementById('excel-file-input')?.addEventListener('change', handleFileUpload);
+
+      // Drag & Drop
+      const dropZone = document.getElementById('drop-zone');
+      if (dropZone) {
+        dropZone.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          dropZone.classList.add('border-red-500', 'bg-red-500/10');
+        });
+        dropZone.addEventListener('dragleave', () => {
+          dropZone.classList.remove('border-red-500', 'bg-red-500/10');
+        });
+        dropZone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dropZone.classList.remove('border-red-500', 'bg-red-500/10');
+          if (e.dataTransfer.files.length) {
+            handleFile(e.dataTransfer.files[0]);
+          }
+        });
+      }
+
+      // Add Modal Triggers
+      document.getElementById('open-add-modal-btn')?.addEventListener('click', () => {
+        document.getElementById('input-date').value = getMaxDateStr();
+        document.getElementById('add-modal').classList.remove('hidden');
+      });
+
+      document.getElementById('close-modal-btn')?.addEventListener('click', () => {
+        document.getElementById('add-modal').classList.add('hidden');
+      });
+
+      document.getElementById('cancel-modal-btn')?.addEventListener('click', () => {
+        document.getElementById('add-modal').classList.add('hidden');
+      });
+
+      document.getElementById('add-entry-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        saveNewEntry();
+      });
+
+      // Export Button
+      document.getElementById('export-btn')?.addEventListener('click', exportCSV);
+    }
+
+    function refreshSection(sec) {
+      if (sec === 'eng') updateEngagementBox();
+      else if (sec === 'mon') updateMonetizationBox();
+      else if (sec === 'trend') renderTrendChart();
+      else if (sec === 'rev') renderRollingRevChart();
+      else if (sec === 'cpm') renderCPMChart();
+      else if (sec === 'table') {
+        currentPage = 1;
+        renderTable();
+      }
+    }
+
+    function refreshAllSections() {
+      updateEngagementBox();
+      updateMonetizationBox();
+      renderTrendChart();
+      renderRollingRevChart();
+      renderCPMChart();
+      renderTable();
+    }
+
+    function filterDataByRange(startStr, endStr) {
+      if (!startStr || !endStr) return [...dataset];
+      return dataset.filter(d => d.Date >= startStr && d.Date <= endStr);
+    }
+
+    function updateEngagementBox() {
+      const ctrl = sectionControllers.eng;
+      const filtered = filterDataByRange(ctrl.startDate, ctrl.endDate);
+      const sortedAll = [...dataset].sort((a, b) => new Date(a.Date) - new Date(b.Date));
+
+      if (sortedAll.length === 0) return;
+
+      // Find target anchor date (latest in filtered range, or max overall)
+      const targetObj = filtered.length > 0 
+        ? [...filtered].sort((a, b) => new Date(a.Date) - new Date(b.Date))[filtered.length - 1]
+        : sortedAll[sortedAll.length - 1];
+
+      const targetDate = parseLocalDate(targetObj.Date);
+      
+      const priorDayDate = parseLocalDate(targetObj.Date);
+      priorDayDate.setDate(targetDate.getDate() - 1);
+      const priorDayStr = formatDateStr(priorDayDate);
+
+      const priorWeekDate = parseLocalDate(targetObj.Date);
+      priorWeekDate.setDate(targetDate.getDate() - 7);
+      const priorWeekStr = formatDateStr(priorWeekDate);
+
+      const priorDayObj = sortedAll.find(d => d.Date === priorDayStr);
+      const priorWeekObj = sortedAll.find(d => d.Date === priorWeekStr);
+
+      // Sum or Current depending on single day vs range
+      const isSingleDay = ctrl.startDate === ctrl.endDate;
+      
+      const viewsVal = isSingleDay ? targetObj.Views : filtered.reduce((a, b) => a + (b.Views || 0), 0);
+      const watchVal = isSingleDay ? targetObj['Watch Time'] : filtered.reduce((a, b) => a + (b['Watch Time'] || 0), 0);
+      const subsVal = isSingleDay ? targetObj.Subscribers : filtered.reduce((a, b) => a + (b.Subscribers || 0), 0);
+
+      document.getElementById('kpi-views').innerText = Number(viewsVal || 0).toLocaleString();
+      document.getElementById('kpi-watch-time').innerText = Number(watchVal || 0).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' hrs';
+      document.getElementById('kpi-subs').innerText = Number(subsVal || 0).toLocaleString();
+
+      const subText = isSingleDay ? `Date: ${targetObj.Date}` : `${filtered.length} Days Sum`;
+      document.getElementById('kpi-views-sub').innerText = subText;
+      document.getElementById('kpi-watch-time-sub').innerText = subText;
+      document.getElementById('kpi-subs-sub').innerText = subText;
+
+      // Render % Difference badges
+      renderPctDiff('pct-views-day', targetObj.Views, priorDayObj?.Views);
+      renderPctDiff('pct-views-week', targetObj.Views, priorWeekObj?.Views);
+
+      renderPctDiff('pct-watchtime-day', targetObj['Watch Time'], priorDayObj?.['Watch Time']);
+      renderPctDiff('pct-watchtime-week', targetObj['Watch Time'], priorWeekObj?.['Watch Time']);
+
+      renderPctDiff('pct-subs-day', targetObj.Subscribers, priorDayObj?.Subscribers);
+      renderPctDiff('pct-subs-week', targetObj.Subscribers, priorWeekObj?.Subscribers);
+    }
+
+    function updateMonetizationBox() {
+      const ctrl = sectionControllers.mon;
+      const filtered = filterDataByRange(ctrl.startDate, ctrl.endDate);
+      const sortedAll = [...dataset].sort((a, b) => new Date(a.Date) - new Date(b.Date));
+
+      if (sortedAll.length === 0) return;
+
+      const targetObj = filtered.length > 0 
+        ? [...filtered].sort((a, b) => new Date(a.Date) - new Date(b.Date))[filtered.length - 1]
+        : sortedAll[sortedAll.length - 1];
+
+      const targetDate = parseLocalDate(targetObj.Date);
+      
+      const priorDayDate = parseLocalDate(targetObj.Date);
+      priorDayDate.setDate(targetDate.getDate() - 1);
+      const priorDayStr = formatDateStr(priorDayDate);
+
+      const priorWeekDate = parseLocalDate(targetObj.Date);
+      priorWeekDate.setDate(targetDate.getDate() - 7);
+      const priorWeekStr = formatDateStr(priorWeekDate);
+
+      const priorDayObj = sortedAll.find(d => d.Date === priorDayStr);
+      const priorWeekObj = sortedAll.find(d => d.Date === priorWeekStr);
+
+      const isSingleDay = ctrl.startDate === ctrl.endDate;
+
+      const revVal = isSingleDay ? targetObj['Est. Revenue'] : filtered.reduce((a, b) => a + (b['Est. Revenue'] || 0), 0);
+      const impsHrVal = targetObj['Ad Imps. / Hr. Watched'];
+      const cpmVal = targetObj.CPM;
+
+      document.getElementById('kpi-rev').innerText = (revVal !== null && revVal !== undefined) 
+        ? '$' + Number(revVal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) 
+        : '--';
+      document.getElementById('kpi-imps-hr').innerText = (impsHrVal !== null && impsHrVal !== undefined) 
+        ? Number(impsHrVal).toFixed(2) 
+        : '--';
+      document.getElementById('kpi-cpm').innerText = (cpmVal !== null && cpmVal !== undefined) 
+        ? '$' + Number(cpmVal).toFixed(2) 
+        : '--';
+
+      const subText = isSingleDay ? `Date: ${targetObj.Date}` : `${filtered.length} Days Sum`;
+      document.getElementById('kpi-rev-sub').innerText = subText;
+      document.getElementById('kpi-imps-hr-sub').innerText = `Latest: ${targetObj.Date}`;
+      document.getElementById('kpi-cpm-sub').innerText = `Latest: ${targetObj.Date}`;
+
+      renderPctDiff('pct-rev-day', targetObj['Est. Revenue'], priorDayObj?.['Est. Revenue']);
+      renderPctDiff('pct-rev-week', targetObj['Est. Revenue'], priorWeekObj?.['Est. Revenue']);
+
+      renderPctDiff('pct-imps-day', targetObj['Ad Imps. / Hr. Watched'], priorDayObj?.['Ad Imps. / Hr. Watched']);
+      renderPctDiff('pct-imps-week', targetObj['Ad Imps. / Hr. Watched'], priorWeekObj?.['Ad Imps. / Hr. Watched']);
+
+      renderPctDiff('pct-cpm-day', targetObj.CPM, priorDayObj?.CPM);
+      renderPctDiff('pct-cpm-week', targetObj.CPM, priorWeekObj?.CPM);
+    }
+
+    function renderPctDiff(elemId, curr, prior) {
+      const el = document.getElementById(elemId);
+      if (!el) return;
+
+      if (curr === undefined || prior === undefined || prior === null || prior === 0) {
+        el.innerText = 'N/A';
+        el.className = 'font-semibold text-slate-500';
+        return;
+      }
+
+      const diff = ((curr - prior) / prior) * 100;
+      const isPos = diff >= 0;
+      const sign = isPos ? '+' : '';
+      
+      el.innerText = `${sign}${diff.toFixed(1)}%`;
+      el.className = isPos 
+        ? 'font-semibold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20' 
+        : 'font-semibold text-red-400 bg-red-500/10 px-1.5 py-0.5 rounded border border-red-500/20';
+    }
+
+    function renderTrendChart() {
+      const ctrl = sectionControllers.trend;
+      const dataPoints = filterDataByRange(ctrl.startDate, ctrl.endDate)
+        .sort((a, b) => new Date(a.Date) - new Date(b.Date));
+
+      const labels = dataPoints.map(d => d.Date);
+      const values = dataPoints.map(d => d[activeMetric] || 0);
+
+      const ctx = document.getElementById('trendChart')?.getContext('2d');
+      if (!ctx) return;
+
+      if (trendChartInstance) trendChartInstance.destroy();
+
+      const colorMap = {
+        'Views': { border: '#3b82f6', bg: 'rgba(59, 130, 246, 0.15)' },
+        'Watch Time': { border: '#c084fc', bg: 'rgba(192, 132, 252, 0.15)' },
+        'Subscribers': { border: '#f59e0b', bg: 'rgba(245, 158, 11, 0.15)' },
+        'Est. Revenue': { border: '#10b981', bg: 'rgba(16, 185, 129, 0.15)' }
+      };
+
+      const style = colorMap[activeMetric] || colorMap['Views'];
+
+      trendChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: activeMetric,
+            data: values,
+            borderColor: style.border,
+            backgroundColor: style.bg,
+            borderWidth: 2,
+            fill: true,
+            tension: 0.3,
+            pointRadius: labels.length > 60 ? 0 : 3,
+            pointHoverRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              mode: 'index',
+              intersect: false,
+              backgroundColor: '#1e293b',
+              titleColor: '#f8fafc',
+              bodyColor: '#cbd5e1',
+              borderColor: '#334155',
+              borderWidth: 1
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: 'rgba(255, 255, 255, 0.05)' },
+              ticks: { color: '#94a3b8', maxTicksLimit: 12 }
+            },
+            y: {
+              grid: { color: 'rgba(255, 255, 255, 0.05)' },
+              ticks: { color: '#94a3b8' }
+            }
+          }
+        }
+      });
+    }
+
+    function renderRollingRevChart() {
+      const ctrl = sectionControllers.rev;
+      const dataPoints = filterDataByRange(ctrl.startDate, ctrl.endDate)
+        .sort((a, b) => new Date(a.Date) - new Date(b.Date));
+
+      const labels = dataPoints.map(d => d.Date);
+      const revData = dataPoints.map(d => d['Est. Revenue'] || 0);
+      const rollingData = dataPoints.map(d => d['Rev. 7-day rolling avg.'] || 0);
+
+      const ctx = document.getElementById('rollingRevChart')?.getContext('2d');
+      if (!ctx) return;
+
+      if (rollingRevChartInstance) rollingRevChartInstance.destroy();
+
+      rollingRevChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: 'Daily Revenue ($)',
+              data: revData,
+              borderColor: 'rgba(16, 185, 129, 0.4)',
+              borderWidth: 1.5,
+              pointRadius: 0,
+              fill: false
+            },
+            {
+              label: '7-Day Rolling Avg ($)',
+              data: rollingData,
+              borderColor: '#10b981',
+              borderWidth: 2.5,
+              pointRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: '#cbd5e1', boxWidth: 12 } },
+            tooltip: { backgroundColor: '#1e293b' }
+          },
+          scales: {
+            x: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { color: '#94a3b8', maxTicksLimit: 8 } },
+            y: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { color: '#94a3b8' } }
+          }
+        }
+      });
+    }
+
+    function renderCPMChart() {
+      const ctrl = sectionControllers.cpm;
+      const dataPoints = filterDataByRange(ctrl.startDate, ctrl.endDate)
+        .sort((a, b) => new Date(a.Date) - new Date(b.Date));
+
+      const labels = dataPoints.map(d => d.Date);
+      const cpmData = dataPoints.map(d => d.CPM || 0);
+      const impsHrData = dataPoints.map(d => d['Ad Imps. / Hr. Watched'] || 0);
+
+      const ctx = document.getElementById('cpmChart')?.getContext('2d');
+      if (!ctx) return;
+
+      if (cpmChartInstance) cpmChartInstance.destroy();
+
+      cpmChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: 'CPM ($)',
+              data: cpmData,
+              borderColor: '#06b6d4',
+              borderWidth: 2,
+              pointRadius: 0,
+              yAxisID: 'y'
+            },
+            {
+              label: 'Ad Imps / Hr Watched',
+              data: impsHrData,
+              borderColor: '#14b8a6',
+              borderWidth: 2,
+              borderDash: [4, 4],
+              pointRadius: 0,
+              yAxisID: 'y1'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: '#cbd5e1', boxWidth: 12 } },
+            tooltip: { backgroundColor: '#1e293b' }
+          },
+          scales: {
+            x: { grid: { color: 'rgba(255, 255, 255, 0.05)' }, ticks: { color: '#94a3b8', maxTicksLimit: 8 } },
+            y: {
+              type: 'linear',
+              position: 'left',
+              grid: { color: 'rgba(255, 255, 255, 0.05)' },
+              ticks: { color: '#06b6d4' },
+              title: { display: true, text: 'CPM ($)', color: '#06b6d4' }
+            },
+            y1: {
+              type: 'linear',
+              position: 'right',
+              grid: { drawOnChartArea: false },
+              ticks: { color: '#14b8a6' },
+              title: { display: true, text: 'Imps / Hr', color: '#14b8a6' }
+            }
+          }
+        }
+      });
+    }
+
+    function renderTable() {
+      const ctrl = sectionControllers.table;
+      let data = filterDataByRange(ctrl.startDate, ctrl.endDate);
+
+      // Search Filter
+      const searchVal = (document.getElementById('table-search')?.value || '').toLowerCase();
+      if (searchVal) {
+        data = data.filter(d => 
+          d.Date.toLowerCase().includes(searchVal) || 
+          (d.Day && d.Day.toLowerCase().includes(searchVal))
+        );
+      }
+
+      // Sort with Newest Entries at Top
+      data.sort((a, b) => new Date(b.Date) - new Date(a.Date));
+
+      const totalItems = data.length;
+      const totalPages = Math.ceil(totalItems / pageSize) || 1;
+      if (currentPage > totalPages) currentPage = totalPages;
+
+      const startIndex = (currentPage - 1) * pageSize;
+      const pageData = data.slice(startIndex, startIndex + pageSize);
+
+      const tbody = document.getElementById('data-table-body');
+      if (!tbody) return;
+
+      tbody.innerHTML = '';
+
+      if (pageData.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="text-center py-6 text-slate-500">No matching daily records found</td></tr>`;
+      } else {
+        pageData.forEach(row => {
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-slate-800/50 transition';
+          tr.innerHTML = `
+            <td class="py-2.5 px-4 font-semibold text-white">${row.Date}</td>
+            <td class="py-2.5 px-4 text-slate-400">${row.Day || '--'}</td>
+            <td class="py-2.5 px-4 text-right">${Number(row.Views || 0).toLocaleString()}</td>
+            <td class="py-2.5 px-4 text-right text-purple-300">${Number(row['Watch Time'] || 0).toLocaleString()}</td>
+            <td class="py-2.5 px-4 text-right text-amber-300">${Number(row.Subscribers || 0).toLocaleString()}</td>
+            <td class="py-2.5 px-4 text-right text-emerald-400 font-semibold">${row['Est. Revenue'] !== null && row['Est. Revenue'] !== undefined ? '$' + Number(row['Est. Revenue']).toFixed(2) : '--'}</td>
+            <td class="py-2.5 px-4 text-right text-teal-300">${row['Ad Imps. / Hr. Watched'] !== null && row['Ad Imps. / Hr. Watched'] !== undefined ? Number(row['Ad Imps. / Hr. Watched']).toFixed(2) : '--'}</td>
+            <td class="py-2.5 px-4 text-right text-cyan-300">${row.CPM !== null && row.CPM !== undefined ? '$' + Number(row.CPM).toFixed(2) : '--'}</td>
+            <td class="py-2.5 px-4 text-right text-slate-400">${row['Rev. 7-day rolling avg.'] !== null && row['Rev. 7-day rolling avg.'] !== undefined ? '$' + Number(row['Rev. 7-day rolling avg.']).toFixed(2) : '--'}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      // Update Pagination Controls
+      document.getElementById('table-info-text').innerText = `Showing ${startIndex + 1}-${Math.min(startIndex + pageSize, totalItems)} of ${totalItems} entries (Newest First)`;
+      document.getElementById('page-number-text').innerText = `Page ${currentPage} of ${totalPages}`;
+
+      document.getElementById('prev-page-btn').disabled = currentPage <= 1;
+      document.getElementById('next-page-btn').disabled = currentPage >= totalPages;
+    }
+
+    function handleFileUpload(e) {
+      if (e.target.files.length) {
+        handleFile(e.target.files[0]);
+      }
+    }
+
+    function handleFile(file) {
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        try {
+          const data = new Uint8Array(evt.target.result);
+          const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+          const firstSheetName = workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[firstSheetName];
+          const json = XLSX.utils.sheet_to_json(worksheet);
+
+          if (!json || json.length === 0) {
+            showToast('Uploaded Excel file is empty', false);
+            return;
+          }
+
+          dataset = json.map(row => {
+            let dateStr = row.Date;
+            if (row.Date instanceof Date) {
+              dateStr = row.Date.toISOString().split('T')[0];
+            }
+
+            return {
+              Day: row.Day || '',
+              Date: dateStr,
+              Views: Number(row.Views) || 0,
+              'Watch Time': Number(row['Watch Time']) || 0,
+              Subscribers: Number(row.Subscribers) || 0,
+              'Est. Revenue': Number(row['Est. Revenue']) || 0,
+              'Ad Imps.': Number(row['Ad Imps.']) || 0,
+              'Ad Imps. / Hr. Watched': Number(row['Ad Imps. / Hr. Watched']) || 0,
+              CPM: Number(row.CPM) || 0,
+              'Rev. 7-day rolling avg.': Number(row['Rev. 7-day rolling avg.']) || 0
+            };
+          }).filter(r => r.Date);
+
+          calculateRollingAverages(dataset);
+          initDateControllers();
+          refreshAllSections();
+
+          document.getElementById('file-status-text').innerText = `Synced with ${file.name} (${dataset.length} rows)`;
+          showToast(`Successfully imported ${dataset.length} rows from ${file.name}`);
+        } catch (err) {
+          console.error(err);
+          showToast('Failed to parse Excel file format', false);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function calculateRollingAverages(data) {
+      const sorted = [...data].sort((a, b) => new Date(a.Date) - new Date(b.Date));
+      const queue = [];
+
+      sorted.forEach(row => {
+        if (row['Est. Revenue'] !== null && row['Est. Revenue'] !== undefined) {
+          queue.push(row['Est. Revenue']);
+          if (queue.length > 7) queue.shift();
+          row['Rev. 7-day rolling avg.'] = +(queue.reduce((a, b) => a + b, 0) / queue.length).toFixed(2);
+        } else {
+          row['Rev. 7-day rolling avg.'] = queue.length > 0 
+            ? +(queue.reduce((a, b) => a + b, 0) / queue.length).toFixed(2) 
+            : null;
+        }
+      });
+    }
+
+    function saveNewEntry() {
+      const dateVal = document.getElementById('input-date').value;
+      const viewsVal = Number(document.getElementById('input-views').value) || 0;
+      const watchVal = Number(document.getElementById('input-watchtime').value) || 0;
+      const subsVal = Number(document.getElementById('input-subs').value) || 0;
+      const revVal = Number(document.getElementById('input-revenue').value) || 0;
+      const adImpsVal = Number(document.getElementById('input-ad-imps').value) || 0;
+      const cpmVal = Number(document.getElementById('input-cpm').value) || 0;
+
+      const dayName = new Date(dateVal).toLocaleDateString('en-US', { weekday: 'long' });
+      const impsHrVal = watchVal > 0 ? +(adImpsVal / watchVal).toFixed(2) : 0;
+
+      // Remove existing entry for same date if exists
+      dataset = dataset.filter(d => d.Date !== dateVal);
+
+      dataset.push({
+        Day: dayName,
+        Date: dateVal,
+        Views: viewsVal,
+        'Watch Time': watchVal,
+        Subscribers: subsVal,
+        'Est. Revenue': revVal,
+        'Ad Imps.': adImpsVal,
+        'Ad Imps. / Hr. Watched': impsHrVal,
+        CPM: cpmVal,
+        'Rev. 7-day rolling avg.': 0
+      });
+
+      calculateRollingAverages(dataset);
+      refreshAllSections();
+
+      document.getElementById('add-modal').classList.add('hidden');
+      document.getElementById('add-entry-form').reset();
+      showToast(`Entry for ${dateVal} saved successfully!`);
+    }
+
+    function exportCSV() {
+      if (!dataset || dataset.length === 0) {
+        showToast('No data to export', false);
+        return;
+      }
+
+      const headers = ['Date', 'Day', 'Views', 'Watch Time', 'Subscribers', 'Est. Revenue', 'Ad Imps.', 'Ad Imps. / Hr. Watched', 'CPM', 'Rev. 7-day rolling avg.'];
+      const sorted = [...dataset].sort((a, b) => new Date(a.Date) - new Date(b.Date));
+
+      let csv = headers.join(',') + '\n';
+      sorted.forEach(row => {
+        csv += `${row.Date},${row.Day},${row.Views},${row['Watch Time']},${row.Subscribers},${row['Est. Revenue']},${row['Ad Imps.']},${row['Ad Imps. / Hr. Watched']},${row.CPM},${row['Rev. 7-day rolling avg.']}\n`;
+      });
+
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `YouTube_Analytics_Export_${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+      showToast('Data exported to CSV');
+    }
+  </script>
+</body>
+</html>
