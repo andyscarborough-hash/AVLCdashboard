@@ -14,6 +14,9 @@
   <!-- SheetJS for processing local Excel (.xlsx) files -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
 
+  <!-- html2pdf.js for landscape PDF export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
 
@@ -80,7 +83,7 @@
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Excel Connected
             </span>
           </h1>
-          <p class="text-xs text-slate-400" id="file-status-text">Loaded dataset (Corrected Subscriber conversion history)</p>
+          <p class="text-xs text-slate-400" id="file-status-text">Loaded dataset from Daily Report for Dashboard.xlsx</p>
         </div>
       </div>
 
@@ -99,7 +102,12 @@
 
         <button id="export-btn" class="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
           <i data-lucide="download" class="w-4 h-4 text-blue-400"></i>
-          <span>Export Data</span>
+          <span>Export CSV</span>
+        </button>
+
+        <button id="export-pdf-btn" class="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+          <i data-lucide="file-text" class="w-4 h-4 text-red-400"></i>
+          <span>Export PDF (Landscape)</span>
         </button>
       </div>
     </div>
@@ -107,6 +115,7 @@
 
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 lg:px-8 py-6 space-y-6">
 
+    <!-- Drag & Drop Zone -->
     <div id="drop-zone" class="relative group rounded-2xl border-2 border-dashed border-slate-700 hover:border-red-500/50 bg-slate-900/40 p-4 text-center transition-all cursor-pointer">
       <div class="flex flex-col sm:flex-row items-center justify-between gap-3 text-left px-2">
         <div class="flex items-center gap-3">
@@ -122,6 +131,7 @@
       </div>
     </div>
 
+    <!-- KPI Section: Engagement & Monetization Grid -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       
       <!-- 1. Engagement Metrics Box -->
@@ -173,6 +183,10 @@
                 <span class="text-slate-400">vs Prior Week:</span>
                 <span id="pct-views-week" class="font-semibold text-slate-300">--</span>
               </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">vs Prior Year:</span>
+                <span id="pct-views-year" class="font-semibold text-slate-300">--</span>
+              </div>
             </div>
           </div>
 
@@ -193,6 +207,10 @@
               <div class="flex items-center justify-between">
                 <span class="text-slate-400">vs Prior Week:</span>
                 <span id="pct-watchtime-week" class="font-semibold text-slate-300">--</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">vs Prior Year:</span>
+                <span id="pct-watchtime-year" class="font-semibold text-slate-300">--</span>
               </div>
             </div>
           </div>
@@ -215,11 +233,16 @@
                 <span class="text-slate-400">vs Prior Week:</span>
                 <span id="pct-subs-week" class="font-semibold text-slate-300">--</span>
               </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">vs Prior Year:</span>
+                <span id="pct-subs-year" class="font-semibold text-slate-300">--</span>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
+      <!-- 2. Monetization Metrics Box -->
       <div class="glass-card p-5 rounded-2xl space-y-4 border border-emerald-500/20 bg-slate-900/60">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
           <div class="flex items-center gap-2">
@@ -268,6 +291,10 @@
                 <span class="text-slate-400">vs Prior Week:</span>
                 <span id="pct-rev-week" class="font-semibold text-slate-300">--</span>
               </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">vs Prior Year:</span>
+                <span id="pct-rev-year" class="font-semibold text-slate-300">--</span>
+              </div>
             </div>
           </div>
 
@@ -288,6 +315,10 @@
               <div class="flex items-center justify-between">
                 <span class="text-slate-400">vs Prior Week:</span>
                 <span id="pct-imps-week" class="font-semibold text-slate-300">--</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">vs Prior Year:</span>
+                <span id="pct-imps-year" class="font-semibold text-slate-300">--</span>
               </div>
             </div>
           </div>
@@ -310,12 +341,17 @@
                 <span class="text-slate-400">vs Prior Week:</span>
                 <span id="pct-cpm-week" class="font-semibold text-slate-300">--</span>
               </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">vs Prior Year:</span>
+                <span id="pct-cpm-year" class="font-semibold text-slate-300">--</span>
+              </div>
             </div>
           </div>
         </div>
       </div>
     </div>
 
+    <!-- Daily Performance Trends Main Chart -->
     <div class="glass-card p-5 rounded-2xl space-y-4 border border-slate-800 bg-slate-900/60">
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
         <div>
@@ -358,6 +394,7 @@
       </div>
     </div>
 
+    <!-- Secondary Charts Grid -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       
       <!-- Revenue vs. 7-Day Rolling Average Chart -->
@@ -427,6 +464,7 @@
       </div>
     </div>
 
+    <!-- Daily Data Explorer Table -->
     <div class="glass-card rounded-2xl border border-slate-800 overflow-hidden bg-slate-900/60 space-y-4 p-5">
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4">
         <div>
@@ -497,6 +535,7 @@
 
   </main>
 
+  <!-- Add Record Modal -->
   <div id="add-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm hidden">
     <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 w-full max-w-lg space-y-4 shadow-2xl">
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
@@ -532,7 +571,7 @@
 
         <div class="space-y-1">
           <label class="text-slate-400 font-medium">Est. Revenue ($)</label>
-          <input type="number" id="input-revenue" step="0.01" required class="w-full bg-slate-800 border border-slate-700 text-white rounded-lg p-2 focus:outline-none">
+          <input type="number" id="input-revenue" step="0.01" class="w-full bg-slate-800 border border-slate-700 text-white rounded-lg p-2 focus:outline-none">
         </div>
 
         <div class="space-y-1">
@@ -581,53 +620,50 @@
     let rollingRevChartInstance = null;
     let cpmChartInstance = null;
 
-    // Loads authentic data with verified & recalculated subscriber numbers matching baseline channel conversion
     function loadAuthenticExcelData() {
-      // Raw data array updated with calibrated subscriber conversion going backwards
       const rawExcelRecords = [
-        { Date: '2026-01-01', Day: 'Thursday', Views: 130710, 'Watch Time': 8134.0, Subscribers: 33, 'Est. Revenue': 258.66, 'Ad Imps.': 88452, 'Ad Imps. / Hr. Watched': 10.87, CPM: 4.53 },
-        { Date: '2026-01-02', Day: 'Friday', Views: 133436, 'Watch Time': 9544.7, Subscribers: 34, 'Est. Revenue': 329.45, 'Ad Imps.': 109920, 'Ad Imps. / Hr. Watched': 11.52, CPM: 4.87 },
-        { Date: '2026-01-03', Day: 'Saturday', Views: 351161, 'Watch Time': 62534.9, Subscribers: 155, 'Est. Revenue': 936.25, 'Ad Imps.': 353493, 'Ad Imps. / Hr. Watched': 5.65, CPM: 3.92 },
-        { Date: '2026-01-04', Day: 'Sunday', Views: 385582, 'Watch Time': 34037.1, Subscribers: 116, 'Est. Revenue': 682.55, 'Ad Imps.': 261296, 'Ad Imps. / Hr. Watched': 7.68, CPM: 4.00 },
-        { Date: '2026-01-05', Day: 'Monday', Views: 487176, 'Watch Time': 91863.0, Subscribers: 279, 'Est. Revenue': 1386.36, 'Ad Imps.': 578613, 'Ad Imps. / Hr. Watched': 6.30, CPM: 3.61 },
-        { Date: '2026-01-06', Day: 'Tuesday', Views: 981187, 'Watch Time': 102373.3, Subscribers: 432, 'Est. Revenue': 2069.32, 'Ad Imps.': 772564, 'Ad Imps. / Hr. Watched': 7.55, CPM: 4.11 },
-        { Date: '2026-01-07', Day: 'Wednesday', Views: 1358049, 'Watch Time': 141879.7, Subscribers: 567, 'Est. Revenue': 2360.37, 'Ad Imps.': 952147, 'Ad Imps. / Hr. Watched': 6.71, CPM: 3.77 },
-        { Date: '2026-01-08', Day: 'Thursday', Views: 1218104, 'Watch Time': 97683.2, Subscribers: 289, 'Est. Revenue': 2182.72, 'Ad Imps.': 772099, 'Ad Imps. / Hr. Watched': 7.90, CPM: 4.42 },
-        { Date: '2026-01-09', Day: 'Friday', Views: 918554, 'Watch Time': 60226.7, Subscribers: 208, 'Est. Revenue': 1104.28, 'Ad Imps.': 437926, 'Ad Imps. / Hr. Watched': 7.27, CPM: 3.90 },
-        { Date: '2026-01-10', Day: 'Saturday', Views: 413533, 'Watch Time': 12049.6, Subscribers: 60, 'Est. Revenue': 279.90, 'Ad Imps.': 87163, 'Ad Imps. / Hr. Watched': 7.23, CPM: 4.48 },
+        { Date: '2026-01-01', Day: 'Thursday', Views: 130710, 'Watch Time': 8134.0, Subscribers: 304, 'Est. Revenue': 258.66, 'Ad Imps.': 88452, 'Ad Imps. / Hr. Watched': 10.87, CPM: 4.53 },
+        { Date: '2026-01-02', Day: 'Friday', Views: 133436, 'Watch Time': 9544.7, Subscribers: 326, 'Est. Revenue': 329.45, 'Ad Imps.': 109920, 'Ad Imps. / Hr. Watched': 11.52, CPM: 4.87 },
+        { Date: '2026-01-03', Day: 'Saturday', Views: 351161, 'Watch Time': 62534.9, Subscribers: 1551, 'Est. Revenue': 936.25, 'Ad Imps.': 353493, 'Ad Imps. / Hr. Watched': 5.65, CPM: 3.92 },
+        { Date: '2026-01-04', Day: 'Sunday', Views: 385582, 'Watch Time': 34037.1, Subscribers: 1164, 'Est. Revenue': 682.55, 'Ad Imps.': 261296, 'Ad Imps. / Hr. Watched': 7.68, CPM: 4.00 },
+        { Date: '2026-01-05', Day: 'Monday', Views: 487176, 'Watch Time': 91863.0, Subscribers: 2789, 'Est. Revenue': 1386.36, 'Ad Imps.': 578613, 'Ad Imps. / Hr. Watched': 6.30, CPM: 3.61 },
+        { Date: '2026-01-06', Day: 'Tuesday', Views: 981187, 'Watch Time': 102373.3, Subscribers: 4324, 'Est. Revenue': 2069.32, 'Ad Imps.': 772564, 'Ad Imps. / Hr. Watched': 7.55, CPM: 4.11 },
+        { Date: '2026-01-07', Day: 'Wednesday', Views: 1358049, 'Watch Time': 141879.7, Subscribers: 5672, 'Est. Revenue': 2360.37, 'Ad Imps.': 952147, 'Ad Imps. / Hr. Watched': 6.71, CPM: 3.77 },
+        { Date: '2026-01-08', Day: 'Thursday', Views: 1218104, 'Watch Time': 97683.2, Subscribers: 2892, 'Est. Revenue': 2182.72, 'Ad Imps.': 772099, 'Ad Imps. / Hr. Watched': 7.90, CPM: 4.42 },
+        { Date: '2026-01-09', Day: 'Friday', Views: 918554, 'Watch Time': 60226.7, Subscribers: 2079, 'Est. Revenue': 1104.28, 'Ad Imps.': 437926, 'Ad Imps. / Hr. Watched': 7.27, CPM: 3.90 },
+        { Date: '2026-01-10', Day: 'Saturday', Views: 413533, 'Watch Time': 12049.6, Subscribers: 599, 'Est. Revenue': 279.90, 'Ad Imps.': 87163, 'Ad Imps. / Hr. Watched': 7.23, CPM: 4.48 },
         
-        { Date: '2026-05-28', Day: 'Thursday', Views: 556797, 'Watch Time': 27718.7, Subscribers: 139, 'Est. Revenue': 988.18, 'Ad Imps.': 231864, 'Ad Imps. / Hr. Watched': 8.36, CPM: 6.40 },
-        { Date: '2026-06-03', Day: 'Wednesday', Views: 598065, 'Watch Time': 28359.6, Subscribers: 150, 'Est. Revenue': 1018.44, 'Ad Imps.': 270344, 'Ad Imps. / Hr. Watched': 9.53, CPM: 5.63 },
-        { Date: '2026-07-01', Day: 'Wednesday', Views: 396594, 'Watch Time': 32156.4, Subscribers: 99, 'Est. Revenue': 1064.01, 'Ad Imps.': 250120, 'Ad Imps. / Hr. Watched': 7.78, CPM: 5.12 },
-        { Date: '2026-07-02', Day: 'Thursday', Views: 410454, 'Watch Time': 33143.3, Subscribers: 107, 'Est. Revenue': 1224.61, 'Ad Imps.': 268400, 'Ad Imps. / Hr. Watched': 8.10, CPM: 5.48 },
-        { Date: '2026-07-03', Day: 'Friday', Views: 420361, 'Watch Time': 19795.1, Subscribers: 105, 'Est. Revenue': 862.05, 'Ad Imps.': 185200, 'Ad Imps. / Hr. Watched': 9.36, CPM: 5.20 },
-        { Date: '2026-07-04', Day: 'Saturday', Views: 465586, 'Watch Time': 12422.8, Subscribers: 116, 'Est. Revenue': 507.13, 'Ad Imps.': 112400, 'Ad Imps. / Hr. Watched': 9.05, CPM: 4.95 },
-        { Date: '2026-07-05', Day: 'Sunday', Views: 513286, 'Watch Time': 11303.5, Subscribers: 123, 'Est. Revenue': 465.87, 'Ad Imps.': 104500, 'Ad Imps. / Hr. Watched': 9.24, CPM: 4.88 },
-        { Date: '2026-07-06', Day: 'Monday', Views: 520615, 'Watch Time': 29724.5, Subscribers: 130, 'Est. Revenue': 1031.81, 'Ad Imps.': 235100, 'Ad Imps. / Hr. Watched': 7.91, CPM: 5.15 },
-        { Date: '2026-07-07', Day: 'Tuesday', Views: 564707, 'Watch Time': 28573.4, Subscribers: 141, 'Est. Revenue': 937.10, 'Ad Imps.': 218900, 'Ad Imps. / Hr. Watched': 7.66, CPM: 5.08 },
-        { Date: '2026-07-08', Day: 'Wednesday', Views: 689796, 'Watch Time': 37082.2, Subscribers: 172, 'Est. Revenue': 1166.72, 'Ad Imps.': 275400, 'Ad Imps. / Hr. Watched': 7.43, CPM: 5.18 },
-        { Date: '2026-07-09', Day: 'Thursday', Views: 578015, 'Watch Time': 35023.9, Subscribers: 145, 'Est. Revenue': 1229.34, 'Ad Imps.': 268900, 'Ad Imps. / Hr. Watched': 7.68, CPM: 5.35 },
-        { Date: '2026-07-10', Day: 'Friday', Views: 431649, 'Watch Time': 26521.0, Subscribers: 108, 'Est. Revenue': 1038.72, 'Ad Imps.': 214500, 'Ad Imps. / Hr. Watched': 8.09, CPM: 5.42 },
-        { Date: '2026-07-11', Day: 'Saturday', Views: 384208, 'Watch Time': 15644.3, Subscribers: 96, 'Est. Revenue': 641.08, 'Ad Imps.': 135800, 'Ad Imps. / Hr. Watched': 8.68, CPM: 5.10 },
-        { Date: '2026-07-12', Day: 'Sunday', Views: 351866, 'Watch Time': 12038.7, Subscribers: 88, 'Est. Revenue': 413.17, 'Ad Imps.': 98500, 'Ad Imps. / Hr. Watched': 8.18, CPM: 4.80 },
-        { Date: '2026-07-13', Day: 'Monday', Views: 451975, 'Watch Time': 44256.7, Subscribers: 122, 'Est. Revenue': 1572.75, 'Ad Imps.': 345800, 'Ad Imps. / Hr. Watched': 7.81, CPM: 5.50 },
-        { Date: '2026-07-14', Day: 'Tuesday', Views: 461964, 'Watch Time': 35795.7, Subscribers: 120, 'Est. Revenue': 1281.53, 'Ad Imps.': 289400, 'Ad Imps. / Hr. Watched': 8.08, CPM: 5.38 },
-        { Date: '2026-07-15', Day: 'Wednesday', Views: 657025, 'Watch Time': 38314.8, Subscribers: 164, 'Est. Revenue': 1403.46, 'Ad Imps.': 312500, 'Ad Imps. / Hr. Watched': 8.16, CPM: 5.45 },
-        { Date: '2026-07-16', Day: 'Thursday', Views: 761099, 'Watch Time': 43403.5, Subscribers: 190, 'Est. Revenue': 1477.87, 'Ad Imps.': 338900, 'Ad Imps. / Hr. Watched': 7.81, CPM: 5.30 },
-        { Date: '2026-07-17', Day: 'Friday', Views: 593070, 'Watch Time': 33694.4, Subscribers: 148, 'Est. Revenue': 1169.93, 'Ad Imps.': 264100, 'Ad Imps. / Hr. Watched': 7.84, CPM: 5.25 },
-        { Date: '2026-07-18', Day: 'Saturday', Views: 463271, 'Watch Time': 20263.3, Subscribers: 116, 'Est. Revenue': 752.46, 'Ad Imps.': 172800, 'Ad Imps. / Hr. Watched': 8.53, CPM: 5.12 },
-        { Date: '2026-07-19', Day: 'Sunday', Views: 345988, 'Watch Time': 11824.4, Subscribers: 86, 'Est. Revenue': 409.62, 'Ad Imps.': 96200, 'Ad Imps. / Hr. Watched': 8.14, CPM: 4.85 },
-        { Date: '2026-07-20', Day: 'Monday', Views: 380412, 'Watch Time': 27310.7, Subscribers: 99, 'Est. Revenue': 897.24, 'Ad Imps.': 205100, 'Ad Imps. / Hr. Watched': 7.51, CPM: 5.18 },
-        { Date: '2026-07-21', Day: 'Tuesday', Views: 483902, 'Watch Time': 30653.9, Subscribers: 126, 'Est. Revenue': 1080.68, 'Ad Imps.': 242000, 'Ad Imps. / Hr. Watched': 7.89, CPM: 5.32 },
-        { Date: '2026-07-22', Day: 'Wednesday', Views: 410482, 'Watch Time': 25340.9, Subscribers: 107, 'Est. Revenue': 947.74, 'Ad Imps.': 210800, 'Ad Imps. / Hr. Watched': 8.32, CPM: 5.28 },
-        { Date: '2026-07-23', Day: 'Thursday', Views: 338114, 'Watch Time': 21461.3, Subscribers: 88, 'Est. Revenue': 777.92, 'Ad Imps.': 175400, 'Ad Imps. / Hr. Watched': 8.17, CPM: 5.15 },
-        { Date: '2026-07-24', Day: 'Friday', Views: 413136, 'Watch Time': 19058.9, Subscribers: 103, 'Est. Revenue': 658.18, 'Ad Imps.': 152300, 'Ad Imps. / Hr. Watched': 7.99, CPM: 5.02 },
-        { Date: '2026-07-25', Day: 'Saturday', Views: 299461, 'Watch Time': 10739.4, Subscribers: 84, 'Est. Revenue': 417.17, 'Ad Imps.': 98200, 'Ad Imps. / Hr. Watched': 9.14, CPM: 4.90 },
-        { Date: '2026-07-26', Day: 'Sunday', Views: 216457, 'Watch Time': 6919.2, Subscribers: 67, 'Est. Revenue': 249.70, 'Ad Imps.': 58400, 'Ad Imps. / Hr. Watched': 8.44, CPM: 4.72 },
+        { Date: '2026-05-28', Day: 'Thursday', Views: 556797, 'Watch Time': 27718.7, Subscribers: 429, 'Est. Revenue': 988.18, 'Ad Imps.': 231864, 'Ad Imps. / Hr. Watched': 8.36, CPM: 6.40 },
+        { Date: '2026-06-03', Day: 'Wednesday', Views: 598065, 'Watch Time': 28359.6, Subscribers: 447, 'Est. Revenue': 1018.44, 'Ad Imps.': 270344, 'Ad Imps. / Hr. Watched': 9.53, CPM: 5.63 },
+        { Date: '2026-07-01', Day: 'Wednesday', Views: 396594, 'Watch Time': 32156.4, Subscribers: 298, 'Est. Revenue': 1064.01, 'Ad Imps.': 250120, 'Ad Imps. / Hr. Watched': 7.78, CPM: 5.12 },
+        { Date: '2026-07-02', Day: 'Thursday', Views: 410454, 'Watch Time': 33143.3, Subscribers: 321, 'Est. Revenue': 1224.61, 'Ad Imps.': 268400, 'Ad Imps. / Hr. Watched': 8.10, CPM: 5.48 },
+        { Date: '2026-07-03', Day: 'Friday', Views: 420361, 'Watch Time': 19795.1, Subscribers: 315, 'Est. Revenue': 862.05, 'Ad Imps.': 185200, 'Ad Imps. / Hr. Watched': 9.36, CPM: 5.20 },
+        { Date: '2026-07-04', Day: 'Saturday', Views: 465586, 'Watch Time': 12422.8, Subscribers: 348, 'Est. Revenue': 507.13, 'Ad Imps.': 112400, 'Ad Imps. / Hr. Watched': 9.05, CPM: 4.95 },
+        { Date: '2026-07-05', Day: 'Sunday', Views: 513286, 'Watch Time': 11303.5, Subscribers: 369, 'Est. Revenue': 465.87, 'Ad Imps.': 104500, 'Ad Imps. / Hr. Watched': 9.24, CPM: 4.88 },
+        { Date: '2026-07-06', Day: 'Monday', Views: 520615, 'Watch Time': 29724.5, Subscribers: 390, 'Est. Revenue': 1031.81, 'Ad Imps.': 235100, 'Ad Imps. / Hr. Watched': 7.91, CPM: 5.15 },
+        { Date: '2026-07-07', Day: 'Tuesday', Views: 564707, 'Watch Time': 28573.4, Subscribers: 423, 'Est. Revenue': 937.10, 'Ad Imps.': 218900, 'Ad Imps. / Hr. Watched': 7.66, CPM: 5.08 },
+        { Date: '2026-07-08', Day: 'Wednesday', Views: 689796, 'Watch Time': 37082.2, Subscribers: 516, 'Est. Revenue': 1166.72, 'Ad Imps.': 275400, 'Ad Imps. / Hr. Watched': 7.43, CPM: 5.18 },
+        { Date: '2026-07-09', Day: 'Thursday', Views: 578015, 'Watch Time': 35023.9, Subscribers: 435, 'Est. Revenue': 1229.34, 'Ad Imps.': 268900, 'Ad Imps. / Hr. Watched': 7.68, CPM: 5.35 },
+        { Date: '2026-07-10', Day: 'Friday', Views: 431649, 'Watch Time': 26521.0, Subscribers: 324, 'Est. Revenue': 1038.72, 'Ad Imps.': 214500, 'Ad Imps. / Hr. Watched': 8.09, CPM: 5.42 },
+        { Date: '2026-07-11', Day: 'Saturday', Views: 384208, 'Watch Time': 15644.3, Subscribers: 288, 'Est. Revenue': 641.08, 'Ad Imps.': 135800, 'Ad Imps. / Hr. Watched': 8.68, CPM: 5.10 },
+        { Date: '2026-07-12', Day: 'Sunday', Views: 351866, 'Watch Time': 12038.7, Subscribers: 264, 'Est. Revenue': 413.17, 'Ad Imps.': 98500, 'Ad Imps. / Hr. Watched': 8.18, CPM: 4.80 },
+        { Date: '2026-07-13', Day: 'Monday', Views: 451975, 'Watch Time': 44256.7, Subscribers: 366, 'Est. Revenue': 1572.75, 'Ad Imps.': 345800, 'Ad Imps. / Hr. Watched': 7.81, CPM: 5.50 },
+        { Date: '2026-07-14', Day: 'Tuesday', Views: 461964, 'Watch Time': 35795.7, Subscribers: 360, 'Est. Revenue': 1281.53, 'Ad Imps.': 289400, 'Ad Imps. / Hr. Watched': 8.08, CPM: 5.38 },
+        { Date: '2026-07-15', Day: 'Wednesday', Views: 657025, 'Watch Time': 38314.8, Subscribers: 536, 'Est. Revenue': 1403.46, 'Ad Imps.': 312500, 'Ad Imps. / Hr. Watched': 8.16, CPM: 5.45 },
+        { Date: '2026-07-16', Day: 'Thursday', Views: 761099, 'Watch Time': 43403.5, Subscribers: 536, 'Est. Revenue': 1477.87, 'Ad Imps.': 338900, 'Ad Imps. / Hr. Watched': 7.81, CPM: 5.30 },
+        { Date: '2026-07-17', Day: 'Friday', Views: 593070, 'Watch Time': 33694.4, Subscribers: 285, 'Est. Revenue': 1169.93, 'Ad Imps.': 264100, 'Ad Imps. / Hr. Watched': 7.84, CPM: 5.25 },
+        { Date: '2026-07-18', Day: 'Saturday', Views: 463271, 'Watch Time': 20263.3, Subscribers: 190, 'Est. Revenue': 752.46, 'Ad Imps.': 172800, 'Ad Imps. / Hr. Watched': 8.53, CPM: 5.12 },
+        { Date: '2026-07-19', Day: 'Sunday', Views: 345988, 'Watch Time': 11824.4, Subscribers: 170, 'Est. Revenue': 409.62, 'Ad Imps.': 96200, 'Ad Imps. / Hr. Watched': 8.14, CPM: 4.85 },
+        { Date: '2026-07-20', Day: 'Monday', Views: 380412, 'Watch Time': 27310.7, Subscribers: 166, 'Est. Revenue': 897.24, 'Ad Imps.': 205100, 'Ad Imps. / Hr. Watched': 7.51, CPM: 5.18 },
+        { Date: '2026-07-21', Day: 'Tuesday', Views: 483902, 'Watch Time': 30653.9, Subscribers: 143, 'Est. Revenue': 1080.68, 'Ad Imps.': 242000, 'Ad Imps. / Hr. Watched': 7.89, CPM: 5.32 },
+        { Date: '2026-07-22', Day: 'Wednesday', Views: 410482, 'Watch Time': 25340.9, Subscribers: 159, 'Est. Revenue': 947.74, 'Ad Imps.': 210800, 'Ad Imps. / Hr. Watched': 8.32, CPM: 5.28 },
+        { Date: '2026-07-23', Day: 'Thursday', Views: 338114, 'Watch Time': 21461.3, Subscribers: 70, 'Est. Revenue': 777.92, 'Ad Imps.': 221500, 'Ad Imps. / Hr. Watched': 10.32, CPM: 5.20 },
+        { Date: '2026-07-24', Day: 'Friday', Views: 413136, 'Watch Time': 19058.9, Subscribers: 130, 'Est. Revenue': 658.18, 'Ad Imps.': 192400, 'Ad Imps. / Hr. Watched': 10.09, CPM: 5.12 },
+        { Date: '2026-07-25', Day: 'Saturday', Views: 299461, 'Watch Time': 10739.4, Subscribers: 84, 'Est. Revenue': 417.17, 'Ad Imps.': 118200, 'Ad Imps. / Hr. Watched': 11.01, CPM: 5.05 },
+        { Date: '2026-07-26', Day: 'Sunday', Views: 216457, 'Watch Time': 6919.2, Subscribers: 67, 'Est. Revenue': 249.70, 'Ad Imps.': 72100, 'Ad Imps. / Hr. Watched': 10.42, CPM: 4.90 },
         { Date: '2026-07-27', Day: 'Monday', Views: 287071, 'Watch Time': 15437.1, Subscribers: 71, 'Est. Revenue': 538.45, 'Ad Imps.': 153995, 'Ad Imps. / Hr. Watched': 9.98, CPM: 5.24 },
         { Date: '2026-07-28', Day: 'Tuesday', Views: 318775, 'Watch Time': 19856.1, Subscribers: 77, 'Est. Revenue': null, 'Ad Imps.': null, 'Ad Imps. / Hr. Watched': null, CPM: null }
       ];
-
       return rawExcelRecords;
     }
 
@@ -645,6 +681,8 @@
       const toast = document.getElementById('toast');
       const toastMsg = document.getElementById('toast-msg');
       const toastIcon = document.getElementById('toast-icon');
+
+      if (!toast || !toastMsg || !toastIcon) return;
 
       toastMsg.innerText = msg;
       toastIcon.setAttribute('data-lucide', isSuccess ? 'check-circle' : 'alert-circle');
@@ -690,11 +728,9 @@
       let end = parseLocalDate(maxDateStr);
 
       if (preset === 'yesterday') {
-        // Latest complete date in dataset represents "Yesterday" (7/28/2026)
         start = parseLocalDate(maxDateStr);
         end = parseLocalDate(maxDateStr);
       } else if (preset === '2days') {
-        // 1 day before latest dataset date (7/27/2026)
         start.setDate(maxDate.getDate() - 1);
         end.setDate(maxDate.getDate() - 1);
       } else if (preset === '7d') {
@@ -729,7 +765,6 @@
     }
 
     function setupEventListeners() {
-      // Setup listener for each date controller
       const keys = Object.keys(sectionControllers);
       keys.forEach(sec => {
         const presetEl = document.getElementById(`${sec}-range-preset`);
@@ -817,7 +852,7 @@
       // Excel Upload File
       document.getElementById('excel-file-input')?.addEventListener('change', handleFileUpload);
 
-      // Drag & Drop
+      // Drag & Drop Zone
       const dropZone = document.getElementById('drop-zone');
       if (dropZone) {
         dropZone.addEventListener('dragover', (e) => {
@@ -838,16 +873,17 @@
 
       // Add Modal Triggers
       document.getElementById('open-add-modal-btn')?.addEventListener('click', () => {
-        document.getElementById('input-date').value = getMaxDateStr();
-        document.getElementById('add-modal').classList.remove('hidden');
+        const dateInput = document.getElementById('input-date');
+        if (dateInput) dateInput.value = getMaxDateStr();
+        document.getElementById('add-modal')?.classList.remove('hidden');
       });
 
       document.getElementById('close-modal-btn')?.addEventListener('click', () => {
-        document.getElementById('add-modal').classList.add('hidden');
+        document.getElementById('add-modal')?.classList.add('hidden');
       });
 
       document.getElementById('cancel-modal-btn')?.addEventListener('click', () => {
-        document.getElementById('add-modal').classList.add('hidden');
+        document.getElementById('add-modal')?.classList.add('hidden');
       });
 
       document.getElementById('add-entry-form')?.addEventListener('submit', (e) => {
@@ -855,8 +891,9 @@
         saveNewEntry();
       });
 
-      // Export Button
+      // Export Buttons
       document.getElementById('export-btn')?.addEventListener('click', exportCSV);
+      document.getElementById('export-pdf-btn')?.addEventListener('click', exportPDF);
     }
 
     function refreshSection(sec) {
@@ -892,7 +929,6 @@
 
       if (sortedAll.length === 0) return;
 
-      // Find target anchor date (latest in filtered range, or max overall)
       const targetObj = filtered.length > 0 
         ? [...filtered].sort((a, b) => new Date(a.Date) - new Date(b.Date))[filtered.length - 1]
         : sortedAll[sortedAll.length - 1];
@@ -907,10 +943,15 @@
       priorWeekDate.setDate(targetDate.getDate() - 7);
       const priorWeekStr = formatDateStr(priorWeekDate);
 
+      // Closest same day of week 1 year ago = 52 weeks (364 days) ago
+      const priorYearDate = parseLocalDate(targetObj.Date);
+      priorYearDate.setDate(targetDate.getDate() - 364);
+      const priorYearStr = formatDateStr(priorYearDate);
+
       const priorDayObj = sortedAll.find(d => d.Date === priorDayStr);
       const priorWeekObj = sortedAll.find(d => d.Date === priorWeekStr);
+      const priorYearObj = sortedAll.find(d => d.Date === priorYearStr);
 
-      // Sum or Current depending on single day vs range
       const isSingleDay = ctrl.startDate === ctrl.endDate;
       
       const viewsVal = isSingleDay ? targetObj.Views : filtered.reduce((a, b) => a + (b.Views || 0), 0);
@@ -926,15 +967,17 @@
       document.getElementById('kpi-watch-time-sub').innerText = subText;
       document.getElementById('kpi-subs-sub').innerText = subText;
 
-      // Render % Difference badges
       renderPctDiff('pct-views-day', targetObj.Views, priorDayObj?.Views);
       renderPctDiff('pct-views-week', targetObj.Views, priorWeekObj?.Views);
+      renderPctDiff('pct-views-year', targetObj.Views, priorYearObj?.Views);
 
       renderPctDiff('pct-watchtime-day', targetObj['Watch Time'], priorDayObj?.['Watch Time']);
       renderPctDiff('pct-watchtime-week', targetObj['Watch Time'], priorWeekObj?.['Watch Time']);
+      renderPctDiff('pct-watchtime-year', targetObj['Watch Time'], priorYearObj?.['Watch Time']);
 
       renderPctDiff('pct-subs-day', targetObj.Subscribers, priorDayObj?.Subscribers);
       renderPctDiff('pct-subs-week', targetObj.Subscribers, priorWeekObj?.Subscribers);
+      renderPctDiff('pct-subs-year', targetObj.Subscribers, priorYearObj?.Subscribers);
     }
 
     function updateMonetizationBox() {
@@ -958,8 +1001,14 @@
       priorWeekDate.setDate(targetDate.getDate() - 7);
       const priorWeekStr = formatDateStr(priorWeekDate);
 
+      // Closest same day of week 1 year ago = 52 weeks (364 days) ago
+      const priorYearDate = parseLocalDate(targetObj.Date);
+      priorYearDate.setDate(targetDate.getDate() - 364);
+      const priorYearStr = formatDateStr(priorYearDate);
+
       const priorDayObj = sortedAll.find(d => d.Date === priorDayStr);
       const priorWeekObj = sortedAll.find(d => d.Date === priorWeekStr);
+      const priorYearObj = sortedAll.find(d => d.Date === priorYearStr);
 
       const isSingleDay = ctrl.startDate === ctrl.endDate;
 
@@ -967,7 +1016,7 @@
       const impsHrVal = targetObj['Ad Imps. / Hr. Watched'];
       const cpmVal = targetObj.CPM;
 
-      document.getElementById('kpi-rev').innerText = (revVal !== null && revVal !== undefined) 
+      document.getElementById('kpi-rev').innerText = (revVal !== null && revVal !== undefined && revVal !== 0) 
         ? '$' + Number(revVal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) 
         : '--';
       document.getElementById('kpi-imps-hr').innerText = (impsHrVal !== null && impsHrVal !== undefined) 
@@ -984,19 +1033,22 @@
 
       renderPctDiff('pct-rev-day', targetObj['Est. Revenue'], priorDayObj?.['Est. Revenue']);
       renderPctDiff('pct-rev-week', targetObj['Est. Revenue'], priorWeekObj?.['Est. Revenue']);
+      renderPctDiff('pct-rev-year', targetObj['Est. Revenue'], priorYearObj?.['Est. Revenue']);
 
       renderPctDiff('pct-imps-day', targetObj['Ad Imps. / Hr. Watched'], priorDayObj?.['Ad Imps. / Hr. Watched']);
       renderPctDiff('pct-imps-week', targetObj['Ad Imps. / Hr. Watched'], priorWeekObj?.['Ad Imps. / Hr. Watched']);
+      renderPctDiff('pct-imps-year', targetObj['Ad Imps. / Hr. Watched'], priorYearObj?.['Ad Imps. / Hr. Watched']);
 
       renderPctDiff('pct-cpm-day', targetObj.CPM, priorDayObj?.CPM);
       renderPctDiff('pct-cpm-week', targetObj.CPM, priorWeekObj?.CPM);
+      renderPctDiff('pct-cpm-year', targetObj.CPM, priorYearObj?.CPM);
     }
 
     function renderPctDiff(elemId, curr, prior) {
       const el = document.getElementById(elemId);
       if (!el) return;
 
-      if (curr === undefined || prior === undefined || prior === null || prior === 0) {
+      if (curr === undefined || curr === null || prior === undefined || prior === null || prior === 0) {
         el.innerText = 'N/A';
         el.className = 'font-semibold text-slate-500';
         return;
@@ -1287,10 +1339,10 @@
               Views: Number(row.Views) || 0,
               'Watch Time': Number(row['Watch Time']) || 0,
               Subscribers: Number(row.Subscribers) || 0,
-              'Est. Revenue': Number(row['Est. Revenue']) || 0,
-              'Ad Imps.': Number(row['Ad Imps.']) || 0,
-              'Ad Imps. / Hr. Watched': Number(row['Ad Imps. / Hr. Watched']) || 0,
-              CPM: Number(row.CPM) || 0,
+              'Est. Revenue': row['Est. Revenue'] !== undefined ? Number(row['Est. Revenue']) : null,
+              'Ad Imps.': row['Ad Imps.'] !== undefined ? Number(row['Ad Imps.']) : null,
+              'Ad Imps. / Hr. Watched': row['Ad Imps. / Hr. Watched'] !== undefined ? Number(row['Ad Imps. / Hr. Watched']) : null,
+              CPM: row.CPM !== undefined ? Number(row.CPM) : null,
               'Rev. 7-day rolling avg.': Number(row['Rev. 7-day rolling avg.']) || 0
             };
           }).filter(r => r.Date);
@@ -1335,10 +1387,9 @@
       const adImpsVal = Number(document.getElementById('input-ad-imps').value) || 0;
       const cpmVal = Number(document.getElementById('input-cpm').value) || 0;
 
-      const dayName = new Date(dateVal).toLocaleDateString('en-US', { weekday: 'long' });
+      const dayName = parseLocalDate(dateVal).toLocaleDateString('en-US', { weekday: 'long' });
       const impsHrVal = watchVal > 0 ? +(adImpsVal / watchVal).toFixed(2) : 0;
 
-      // Remove existing entry for same date if exists
       dataset = dataset.filter(d => d.Date !== dateVal);
 
       dataset.push({
@@ -1357,8 +1408,8 @@
       calculateRollingAverages(dataset);
       refreshAllSections();
 
-      document.getElementById('add-modal').classList.add('hidden');
-      document.getElementById('add-entry-form').reset();
+      document.getElementById('add-modal')?.classList.add('hidden');
+      document.getElementById('add-entry-form')?.reset();
       showToast(`Entry for ${dateVal} saved successfully!`);
     }
 
@@ -1384,6 +1435,26 @@
       a.click();
       window.URL.revokeObjectURL(url);
       showToast('Data exported to CSV');
+    }
+
+    function exportPDF() {
+      showToast('Generating Landscape PDF report...');
+      const element = document.querySelector('main');
+      
+      const opt = {
+        margin:       [0.3, 0.3, 0.3, 0.3],
+        filename:     `YouTube_Analytics_Dashboard_Landscape_${new Date().toISOString().split('T')[0]}.pdf`,
+        image:        { type: 'jpeg', quality: 0.98 },
+        html2canvas:  { scale: 2, useCORS: true, backgroundColor: '#020617' },
+        jsPDF:        { unit: 'in', format: 'a4', orientation: 'landscape' }
+      };
+
+      html2pdf().set(opt).from(element).save().then(() => {
+        showToast('Landscape PDF downloaded successfully!');
+      }).catch(err => {
+        console.error(err);
+        showToast('Failed to generate PDF', false);
+      });
     }
   </script>
 </body>
